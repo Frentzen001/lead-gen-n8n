@@ -1,0 +1,2192 @@
+{
+  "name": "RV — Email Sender",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "72983fcd-11f3-48a3-a044-489ec24983d5",
+      "name": "Daily 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1184,
+        3408
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "campaign_name",
+              "value": "Orlando Roofing May 2026",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "daily_send_limit",
+              "value": "={{ $vars.DAILY_SEND_LIMIT }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "template_subject",
+              "value": "Quick question, [name]",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "template_body_b",
+              "value": "Hi [name],\n\nI found your business on Google and noticed your website doesn't have an easy way for customers to contact you or request a job. We help contractors fix that quickly.\n\nWould you have 15 minutes this week?\n\n[Your name]",
+              "type": "string"
+            },
+            {
+              "id": "4b",
+              "name": "template_body_c",
+              "value": "Hi [name],\n\nI came across your business online and noticed you already have a good web presence. I work with contractors like you to add online booking that turns more site visitors into booked jobs.\n\nWorth a quick chat?\n\n[Your name]",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "followup_1_body",
+              "value": "Hi [name],\n\nJust following up on my note below.\n\n[Your name]",
+              "type": "string"
+            },
+            {
+              "id": "6",
+              "name": "followup_2_body",
+              "value": "Hi [name],\n\nOne last check-in. Happy to answer any questions.\n\n[Your name]",
+              "type": "string"
+            },
+            {
+              "id": "7",
+              "name": "followup_3_body",
+              "value": "Hi [name],\n\nI'll leave you alone after this — just wanted to make sure my messages got through.\n\n[Your name]",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d80e9933-202b-4815-b59c-43e3ae337266",
+      "name": "Campaign Selector",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -944,
+        3408
+      ]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "options": {}
+      },
+      "id": "839b5e01-d2f3-4621-9517-e9574ef4e930",
+      "name": "Get Approved",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -704,
+        3168
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const selector = $('Campaign Selector').first().json;\nconst limit = parseInt(selector.daily_send_limit) || parseInt($vars.DAILY_SEND_LIMIT);\n\nconst approved = $input.all().filter(item =>\n  item.json.STATUS === 'Approved' &&\n  (!item.json.sent_date || item.json.sent_date.trim() === '')\n);\n\nif (approved.length === 0) {\n  return [{ json: { _info: 'No Approved leads found for today — nothing to send.' } }];\n}\n\nreturn approved\n  .sort((a, b) => (parseInt(b.json.score) || 0) - (parseInt(a.json.score) || 0))\n  .slice(0, limit)\n  .map(item => ({ json: item.json }));"
+      },
+      "id": "ed4346b2-881d-4a27-8d2f-10a9f14d3989",
+      "name": "Filter & Sort",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        3168
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.email_status }}",
+              "rightValue": "valid",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b0a30967-5c6b-4d45-8878-3a96d82745ff",
+      "name": "Has Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        16,
+        3168
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 4 + 3) }}",
+        "unit": "minutes"
+      },
+      "id": "93251e55-7e31-458f-8fb5-198dce2b161f",
+      "name": "Send Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        256,
+        3056
+      ],
+      "webhookId": "c171ec88-07d0-4e4d-bf84-81ae7f7dd5cb"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.email }}",
+        "subject": "={{ $('Campaign Selector').first().json.template_subject.replace('[name]', $json.name) }}",
+        "emailType": "text",
+        "message": "={{ ($json.segment === 'C' ? $('Campaign Selector').first().json.template_body_c : $('Campaign Selector').first().json.template_body_b).replace('[name]', $json.name) }}",
+        "options": {
+          "appendAttribution": false,
+          "senderName": "={{ $vars.GMAIL_SENDER_NAME }}"
+        }
+      },
+      "id": "793fe480-4a3c-49cc-9dd2-c0f6756230f2",
+      "name": "Send Cold Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        496,
+        3056
+      ],
+      "webhookId": "a2b5af53-b320-430b-aceb-3b80adbd4af4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "email",
+              "value": "={{ $('Has Email?').item.json.email }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Sent",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "sent_date",
+              "value": "={{ $now.format('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d6f3cd77-5114-4522-a2ed-94a1c2a5f864",
+      "name": "Prep Mark Sent",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        736,
+        3056
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "email"
+          ]
+        },
+        "options": {}
+      },
+      "id": "93d26614-e8bc-4c7b-b068-b756dac5e666",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        976,
+        3056
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "phone",
+              "value": "={{ $json.phone }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Phone Only",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6105cadf-0be3-4b3c-ac3a-0cee0d48765e",
+      "name": "Prep Mark Phone",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        3296
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "phone"
+          ],
+          "schema": [
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_status",
+              "displayName": "email_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_confidence",
+              "displayName": "email_confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "site",
+              "displayName": "site",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "category",
+              "displayName": "category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "score",
+              "displayName": "score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "tier",
+              "displayName": "tier",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "score_breakdown",
+              "displayName": "score_breakdown",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "outreach_channel",
+              "displayName": "outreach_channel",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "campaign_name",
+              "displayName": "campaign_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date_scraped",
+              "displayName": "date_scraped",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "STATUS",
+              "displayName": "STATUS",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "sent_date",
+              "displayName": "sent_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "gmail_thread_id",
+              "displayName": "gmail_thread_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "followup_status",
+              "displayName": "followup_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_updated",
+              "displayName": "last_updated",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true,
+              "readOnly": true,
+              "removed": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ad3dd7bf-d000-45ff-af96-927e5861e499",
+      "name": "Mark Phone Only",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        496,
+        3296
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "options": {}
+      },
+      "id": "187bd71a-c436-4f60-8c2e-4c212e1cdade",
+      "name": "Get FU1 Due",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -704,
+        3520
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fu1Days = parseInt($vars.FOLLOWUP_DAY_1);\nconst targetDate = $now.minus({ days: fu1Days }).toFormat('yyyy-MM-dd');\n\nconst due = $input.all().filter(item => {\n  const d = item.json;\n  return d.STATUS === 'Sent'\n    && d.sent_date === targetDate\n    && (!d.followup_status || d.followup_status.trim() === '');\n});\n\nreturn due.map(item => ({ json: item.json }));"
+      },
+      "id": "7756ec18-152b-4a48-a8bb-7fa03236ce3e",
+      "name": "Filter FU1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        3520
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "reply",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "messageId": "={{ $json.gmail_thread_id }}",
+        "message": "={{ $('Campaign Selector').first().json.followup_1_body.replace('[name]', $json.name) }}",
+        "options": {
+          "senderName": "={{ $vars.GMAIL_SENDER_NAME }}",
+          "replyToSenderOnly": false
+        }
+      },
+      "id": "8f5c2876-d967-426e-8587-a5a10429111f",
+      "name": "Send FU1",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3520
+      ],
+      "webhookId": "06c7b3cc-3a41-4d5b-b0f8-7545dba914fc",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Follow-up 1 Sent",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "FU1 Sent",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c59048dd-8c88-41c0-953d-95b6ad96d3df",
+      "name": "Prep Mark FU1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        976,
+        3584
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "8f23e9a7-9748-4673-ba2c-b083bb41bb44",
+      "name": "Mark FU1 Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1216,
+        3584
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "options": {}
+      },
+      "id": "8db7aa94-a82e-4d96-b486-1c2fd103caa3",
+      "name": "Get FU2 Due",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -704,
+        3696
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fu2Days = parseInt($vars.FOLLOWUP_DAY_2);\nconst targetDate = $now.minus({ days: fu2Days }).toFormat('yyyy-MM-dd');\n\nconst due = $input.all().filter(item => {\n  const d = item.json;\n  return d.followup_status === 'FU1 Sent'\n    && d.sent_date === targetDate\n    && d.STATUS !== 'Replied'\n    && !(d.followup_status || '').includes('STOP');\n});\n\nreturn due.map(item => ({ json: item.json }));"
+      },
+      "id": "2572c16b-b818-493a-9429-62b89569b0e7",
+      "name": "Filter FU2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        3696
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "reply",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "messageId": "={{ $json.gmail_thread_id }}",
+        "message": "={{ $('Campaign Selector').first().json.followup_2_body.replace('[name]', $json.name) }}",
+        "options": {
+          "senderName": "={{ $vars.GMAIL_SENDER_NAME }}",
+          "replyToSenderOnly": false
+        }
+      },
+      "id": "f7b446eb-e20b-4f92-8d1d-79445392de6d",
+      "name": "Send FU2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3696
+      ],
+      "webhookId": "dbb8dc1e-ee50-491a-8e80-1e3583490930",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Follow-up 2 Sent",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "FU2 Sent",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "62f4e6d9-85e1-4ea3-9512-1de65bfbf82a",
+      "name": "Prep Mark FU2",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        3696
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "e669755e-291d-428d-92f7-bd6d449abaa0",
+      "name": "Mark FU2 Sent",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        3696
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "options": {}
+      },
+      "id": "45b33e11-0b8d-4cd5-be6e-bbc704ecc1f4",
+      "name": "Get FU3 Due",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -704,
+        3888
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fu3Days = parseInt($vars.FOLLOWUP_DAY_3);\nconst targetDate = $now.minus({ days: fu3Days }).toFormat('yyyy-MM-dd');\n\nconst due = $input.all().filter(item => {\n  const d = item.json;\n  return d.followup_status === 'FU2 Sent'\n    && d.sent_date === targetDate\n    && d.STATUS !== 'Replied'\n    && !(d.followup_status || '').includes('STOP');\n});\n\nreturn due.map(item => ({ json: item.json }));"
+      },
+      "id": "977cc319-afc1-49d0-ad1b-88b2d888d828",
+      "name": "Filter FU3",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -464,
+        3888
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "reply",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "messageId": "={{ $json.gmail_thread_id }}",
+        "message": "={{ $('Campaign Selector').first().json.followup_3_body.replace('[name]', $json.name) }}",
+        "options": {
+          "senderName": "={{ $vars.GMAIL_SENDER_NAME }}",
+          "replyToSenderOnly": false
+        }
+      },
+      "id": "5330ede2-007e-4488-801a-af73e1443fa8",
+      "name": "Send FU3 Final",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3888
+      ],
+      "webhookId": "cc40a05a-1cc7-43bb-a6c9-62f1ab8a652f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.threadId }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Attempted",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "FU3 Sent",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "72282f90-393b-41c7-ab61-772491a3da3e",
+      "name": "Prep Mark Attempted",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        16,
+        3888
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "20914b9c-b9ad-44b7-a80d-11e4cadbc8e2",
+      "name": "Mark Attempted",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        256,
+        3888
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "simple": false,
+        "options": {}
+      },
+      "id": "8b3e52c2-6d50-45fe-a79d-a99efb37c010",
+      "name": "Get FU1 Thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3520
+      ],
+      "webhookId": "8b3e52c2-6d50-45fe-a79d-a99efb37c010",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const paulEmails = String($vars.PAUL_EMAIL || '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);\nif (paulEmails.length === 0) { throw new Error('Missing required n8n variable: PAUL_EMAIL'); }\n\nfunction headerValue(message, name) {\n  const lowerName = name.toLowerCase();\n  if (message[name]) return message[name];\n  const topLevelKey = Object.keys(message).find(key => key.toLowerCase() === lowerName);\n  if (topLevelKey && message[topLevelKey]) return message[topLevelKey];\n  const payloadHeaders = message.payload && Array.isArray(message.payload.headers) ? message.payload.headers : [];\n  const directHeaders = message.headers || [];\n  for (const headers of [payloadHeaders, Array.isArray(directHeaders) ? directHeaders : []]) {\n    const found = headers.find(header => String(header.name || '').toLowerCase() === lowerName);\n    if (found) return found.value || '';\n  }\n  if (directHeaders && !Array.isArray(directHeaders)) {\n    const directKey = Object.keys(directHeaders).find(key => key.toLowerCase() === lowerName);\n    if (directKey) return directHeaders[directKey] || '';\n  }\n  if (lowerName === 'from' && message.from) {\n    if (typeof message.from === 'string') return message.from;\n    if (message.from.value && message.from.value[0]) {\n      return message.from.value[0].address || message.from.value[0].name || '';\n    }\n  }\n  return '';\n}\n\nfunction extractEmail(value) {\n  const text = String(value || '').trim();\n  const angleMatch = text.match(/<([^>]+)>/);\n  const candidate = angleMatch ? angleMatch[1] : text;\n  const emailMatch = candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\n  return emailMatch ? emailMatch[0].toLowerCase() : candidate.toLowerCase();\n}\n\nfunction labelIds(message) {\n  const fromLabelIds = Array.isArray(message.labelIds) ? message.labelIds : [];\n  const fromLabels = Array.isArray(message.labels)\n    ? message.labels.map(label => label.id || label.name || label).filter(Boolean)\n    : [];\n  return [...fromLabelIds, ...fromLabels].map(label => String(label).toUpperCase());\n}\n\nconst leadItems = $('Filter FU1').all();\nconst threadItems = $input.all();\n\nreturn threadItems.map((threadItem, idx) => {\n  const thread = threadItem.json || {};\n  const lead = (leadItems[idx] || threadItem).json || {};\n  const messages = Array.isArray(thread.messages) ? thread.messages : [];\n\n  if (messages.length === 0) {\n    return { json: Object.assign({}, lead, { hasProspectReply: false, reply_count: 0, thread_message_count: 0, inbound_message_count: 0, latest_reply_from: '', latest_reply_date: '', latest_reply_subject: '', latest_reply_snippet: '', reply_detection_reason: 'Thread fetch returned no messages — treating as no reply.' }) };\n  }\n\n  const inbound = messages\n    .map(message => {\n      const labels = labelIds(message);\n      const fromRaw = headerValue(message, 'From');\n      const fromEmail = extractEmail(fromRaw);\n      return { fromRaw, fromEmail, labels, isSent: labels.includes('SENT'), isDraft: labels.includes('DRAFT'), dateRaw: headerValue(message, 'Date'), subject: headerValue(message, 'Subject'), snippet: message.snippet || '' };\n    })\n    .filter(message => message.fromEmail && !paulEmails.includes(message.fromEmail) && !message.isSent && !message.isDraft);\n\n  const latestReply = inbound[inbound.length - 1] || null;\n\n  return {\n    json: Object.assign({}, lead, {\n      hasProspectReply: inbound.length > 0,\n      reply_count: inbound.length,\n      thread_message_count: messages.length,\n      inbound_message_count: inbound.length,\n      latest_reply_from: latestReply ? latestReply.fromRaw : '',\n      latest_reply_date: latestReply ? latestReply.dateRaw : '',\n      latest_reply_subject: latestReply ? latestReply.subject : '',\n      latest_reply_snippet: latestReply ? latestReply.snippet : '',\n      reply_detection_reason: inbound.length > 0 ? 'Found inbound thread message from non-Paul sender.' : 'No inbound non-Paul messages found in thread.'\n    })\n  };\n});"
+      },
+      "id": "a55b342a-b64d-4937-ab30-08d23a5db2db",
+      "name": "Check FU1 Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        3520
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.hasProspectReply ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8c4a19ee-f4d1-4497-8560-8d4ff42f3e45",
+      "name": "Has FU1 Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        256,
+        3520
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.gmail_thread_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Replied",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "STOP - Replied",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b7f3a473-02dd-4d7c-a376-9d2e2a938fa1",
+      "name": "Prep Mark FU1 Replied",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        496,
+        3456
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "f66ec678-d817-4e16-bc90-65479afbd9f4",
+      "name": "Mark FU1 Replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        3456
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "simple": false,
+        "options": {}
+      },
+      "id": "9f66d94a-e5cf-465c-8615-d095b26f3b37",
+      "name": "Get FU2 Thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3696
+      ],
+      "webhookId": "9f66d94a-e5cf-465c-8615-d095b26f3b37",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const paulEmails = String($vars.PAUL_EMAIL || '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);\nif (paulEmails.length === 0) { throw new Error('Missing required n8n variable: PAUL_EMAIL'); }\n\nfunction headerValue(message, name) {\n  const lowerName = name.toLowerCase();\n  if (message[name]) return message[name];\n  const topLevelKey = Object.keys(message).find(key => key.toLowerCase() === lowerName);\n  if (topLevelKey && message[topLevelKey]) return message[topLevelKey];\n  const payloadHeaders = message.payload && Array.isArray(message.payload.headers) ? message.payload.headers : [];\n  const directHeaders = message.headers || [];\n  for (const headers of [payloadHeaders, Array.isArray(directHeaders) ? directHeaders : []]) {\n    const found = headers.find(header => String(header.name || '').toLowerCase() === lowerName);\n    if (found) return found.value || '';\n  }\n  if (directHeaders && !Array.isArray(directHeaders)) {\n    const directKey = Object.keys(directHeaders).find(key => key.toLowerCase() === lowerName);\n    if (directKey) return directHeaders[directKey] || '';\n  }\n  if (lowerName === 'from' && message.from) {\n    if (typeof message.from === 'string') return message.from;\n    if (message.from.value && message.from.value[0]) {\n      return message.from.value[0].address || message.from.value[0].name || '';\n    }\n  }\n  return '';\n}\n\nfunction extractEmail(value) {\n  const text = String(value || '').trim();\n  const angleMatch = text.match(/<([^>]+)>/);\n  const candidate = angleMatch ? angleMatch[1] : text;\n  const emailMatch = candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\n  return emailMatch ? emailMatch[0].toLowerCase() : candidate.toLowerCase();\n}\n\nfunction labelIds(message) {\n  const fromLabelIds = Array.isArray(message.labelIds) ? message.labelIds : [];\n  const fromLabels = Array.isArray(message.labels)\n    ? message.labels.map(label => label.id || label.name || label).filter(Boolean)\n    : [];\n  return [...fromLabelIds, ...fromLabels].map(label => String(label).toUpperCase());\n}\n\nconst leadItems = $('Filter FU2').all();\nconst threadItems = $input.all();\n\nreturn threadItems.map((threadItem, idx) => {\n  const thread = threadItem.json || {};\n  const lead = (leadItems[idx] || threadItem).json || {};\n  const messages = Array.isArray(thread.messages) ? thread.messages : [];\n\n  if (messages.length === 0) {\n    return { json: Object.assign({}, lead, { hasProspectReply: false, reply_count: 0, thread_message_count: 0, inbound_message_count: 0, latest_reply_from: '', latest_reply_date: '', latest_reply_subject: '', latest_reply_snippet: '', reply_detection_reason: 'Thread fetch returned no messages — treating as no reply.' }) };\n  }\n\n  const inbound = messages\n    .map(message => {\n      const labels = labelIds(message);\n      const fromRaw = headerValue(message, 'From');\n      const fromEmail = extractEmail(fromRaw);\n      return { fromRaw, fromEmail, labels, isSent: labels.includes('SENT'), isDraft: labels.includes('DRAFT'), dateRaw: headerValue(message, 'Date'), subject: headerValue(message, 'Subject'), snippet: message.snippet || '' };\n    })\n    .filter(message => message.fromEmail && !paulEmails.includes(message.fromEmail) && !message.isSent && !message.isDraft);\n\n  const latestReply = inbound[inbound.length - 1] || null;\n\n  return {\n    json: Object.assign({}, lead, {\n      hasProspectReply: inbound.length > 0,\n      reply_count: inbound.length,\n      thread_message_count: messages.length,\n      inbound_message_count: inbound.length,\n      latest_reply_from: latestReply ? latestReply.fromRaw : '',\n      latest_reply_date: latestReply ? latestReply.dateRaw : '',\n      latest_reply_subject: latestReply ? latestReply.subject : '',\n      latest_reply_snippet: latestReply ? latestReply.snippet : '',\n      reply_detection_reason: inbound.length > 0 ? 'Found inbound thread message from non-Paul sender.' : 'No inbound non-Paul messages found in thread.'\n    })\n  };\n});"
+      },
+      "id": "52cf17ef-bd42-475c-b288-48035f8cc2f7",
+      "name": "Check FU2 Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        3696
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.hasProspectReply ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f94a5031-807e-47da-80c9-f4ec3ab46b5b",
+      "name": "Has FU2 Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        256,
+        3696
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.gmail_thread_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Replied",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "STOP - Replied",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f07396b5-e562-4cc0-90c9-bcd2dba021cb",
+      "name": "Prep Mark FU2 Replied",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        496,
+        3632
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "61f0ec53-a72d-4078-a91d-0f070502388f",
+      "name": "Mark FU2 Replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        3632
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "resource": "thread",
+        "operation": "get",
+        "threadId": "={{ $json.gmail_thread_id }}",
+        "simple": false,
+        "options": {}
+      },
+      "id": "827ea4fb-1896-41d8-9503-0e270b0605ff",
+      "name": "Get FU3 Thread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        -224,
+        3888
+      ],
+      "webhookId": "827ea4fb-1896-41d8-9503-0e270b0605ff",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "P7t9vrZNmeYP2AIc",
+          "name": "Gmail account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const paulEmails = String($vars.PAUL_EMAIL || '').split(',').map(email => email.trim().toLowerCase()).filter(Boolean);\nif (paulEmails.length === 0) { throw new Error('Missing required n8n variable: PAUL_EMAIL'); }\n\nfunction headerValue(message, name) {\n  const lowerName = name.toLowerCase();\n  if (message[name]) return message[name];\n  const topLevelKey = Object.keys(message).find(key => key.toLowerCase() === lowerName);\n  if (topLevelKey && message[topLevelKey]) return message[topLevelKey];\n  const payloadHeaders = message.payload && Array.isArray(message.payload.headers) ? message.payload.headers : [];\n  const directHeaders = message.headers || [];\n  for (const headers of [payloadHeaders, Array.isArray(directHeaders) ? directHeaders : []]) {\n    const found = headers.find(header => String(header.name || '').toLowerCase() === lowerName);\n    if (found) return found.value || '';\n  }\n  if (directHeaders && !Array.isArray(directHeaders)) {\n    const directKey = Object.keys(directHeaders).find(key => key.toLowerCase() === lowerName);\n    if (directKey) return directHeaders[directKey] || '';\n  }\n  if (lowerName === 'from' && message.from) {\n    if (typeof message.from === 'string') return message.from;\n    if (message.from.value && message.from.value[0]) {\n      return message.from.value[0].address || message.from.value[0].name || '';\n    }\n  }\n  return '';\n}\n\nfunction extractEmail(value) {\n  const text = String(value || '').trim();\n  const angleMatch = text.match(/<([^>]+)>/);\n  const candidate = angleMatch ? angleMatch[1] : text;\n  const emailMatch = candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i);\n  return emailMatch ? emailMatch[0].toLowerCase() : candidate.toLowerCase();\n}\n\nfunction labelIds(message) {\n  const fromLabelIds = Array.isArray(message.labelIds) ? message.labelIds : [];\n  const fromLabels = Array.isArray(message.labels)\n    ? message.labels.map(label => label.id || label.name || label).filter(Boolean)\n    : [];\n  return [...fromLabelIds, ...fromLabels].map(label => String(label).toUpperCase());\n}\n\nconst leadItems = $('Filter FU3').all();\nconst threadItems = $input.all();\n\nreturn threadItems.map((threadItem, idx) => {\n  const thread = threadItem.json || {};\n  const lead = (leadItems[idx] || threadItem).json || {};\n  const messages = Array.isArray(thread.messages) ? thread.messages : [];\n\n  if (messages.length === 0) {\n    return { json: Object.assign({}, lead, { hasProspectReply: false, reply_count: 0, thread_message_count: 0, inbound_message_count: 0, latest_reply_from: '', latest_reply_date: '', latest_reply_subject: '', latest_reply_snippet: '', reply_detection_reason: 'Thread fetch returned no messages — treating as no reply.' }) };\n  }\n\n  const inbound = messages\n    .map(message => {\n      const labels = labelIds(message);\n      const fromRaw = headerValue(message, 'From');\n      const fromEmail = extractEmail(fromRaw);\n      return { fromRaw, fromEmail, labels, isSent: labels.includes('SENT'), isDraft: labels.includes('DRAFT'), dateRaw: headerValue(message, 'Date'), subject: headerValue(message, 'Subject'), snippet: message.snippet || '' };\n    })\n    .filter(message => message.fromEmail && !paulEmails.includes(message.fromEmail) && !message.isSent && !message.isDraft);\n\n  const latestReply = inbound[inbound.length - 1] || null;\n\n  return {\n    json: Object.assign({}, lead, {\n      hasProspectReply: inbound.length > 0,\n      reply_count: inbound.length,\n      thread_message_count: messages.length,\n      inbound_message_count: inbound.length,\n      latest_reply_from: latestReply ? latestReply.fromRaw : '',\n      latest_reply_date: latestReply ? latestReply.dateRaw : '',\n      latest_reply_subject: latestReply ? latestReply.subject : '',\n      latest_reply_snippet: latestReply ? latestReply.snippet : '',\n      reply_detection_reason: inbound.length > 0 ? 'Found inbound thread message from non-Paul sender.' : 'No inbound non-Paul messages found in thread.'\n    })\n  };\n});"
+      },
+      "id": "4f31439b-2cbf-45c7-bcf7-6488a756d57d",
+      "name": "Check FU3 Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        16,
+        3888
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.hasProspectReply ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f5191bc4-b219-4615-9586-a83cab9ce005",
+      "name": "Has FU3 Reply?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        256,
+        3888
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "gmail_thread_id",
+              "value": "={{ $json.gmail_thread_id }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "STATUS",
+              "value": "Replied",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "followup_status",
+              "value": "STOP - Replied",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "last_updated",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "482c04af-eaa0-4d8e-89e3-c69c9da87c6b",
+      "name": "Prep Mark FU3 Replied",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        496,
+        3824
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Campaign Selector').first().json.campaign_name }}"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null,
+          "matchingColumns": [
+            "gmail_thread_id"
+          ]
+        },
+        "options": {}
+      },
+      "id": "44e0c93d-1f96-4b2a-9540-bbd5802bb5b8",
+      "name": "Mark FU3 Replied",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        736,
+        3824
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.all()[0] || { json: {} };\nconst err = item.json.error || {};\nreturn [{\n  json: {\n    timestamp: $now.toISO(),\n    workflow_name: 'RV — Email Sender',\n    node_name: err.node || 'unknown',\n    error_message: err.message || JSON.stringify(item.json).substring(0, 200),\n    input_preview: JSON.stringify(item.json).substring(0, 200)\n  }\n}];"
+      },
+      "id": "4386f021-d805-44a1-90a8-eeda6872564b",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        3536
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $vars.GOOGLE_SHEET_ID }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Errors"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": null
+        },
+        "options": {
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "b19ef39e-ea96-4c1d-948f-f625be273a5c",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1216,
+        3536
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "cJuZWDPDv4j7cZnn",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 4 + 3) }}",
+        "unit": "minutes"
+      },
+      "id": "d1e2f3a4-b5c6-7890-abcd-ef1234567891",
+      "name": "FU1 Send Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        3584
+      ],
+      "webhookId": "d1e2f3a4-b5c6-7890-abcd-ef1234567891"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 4 + 3) }}",
+        "unit": "minutes"
+      },
+      "id": "e1f2a3b4-c5d6-7890-abcd-ef1234567892",
+      "name": "FU2 Send Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        3768
+      ],
+      "webhookId": "e1f2a3b4-c5d6-7890-abcd-ef1234567892"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.floor(Math.random() * 4 + 3) }}",
+        "unit": "minutes"
+      },
+      "id": "f1a2b3c4-d5e6-7890-abcd-ef1234567893",
+      "name": "FU3 Send Delay",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        3956
+      ],
+      "webhookId": "f1a2b3c4-d5e6-7890-abcd-ef1234567893"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily 9am": {
+      "main": [
+        [
+          {
+            "node": "Campaign Selector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Campaign Selector": {
+      "main": [
+        [
+          {
+            "node": "Get Approved",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get FU1 Due",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get FU2 Due",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get FU3 Due",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Approved": {
+      "main": [
+        [
+          {
+            "node": "Filter & Sort",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter & Sort": {
+      "main": [
+        [
+          {
+            "node": "Has Email?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Email?": {
+      "main": [
+        [
+          {
+            "node": "Send Delay",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prep Mark Phone",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Delay": {
+      "main": [
+        [
+          {
+            "node": "Send Cold Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Cold Email": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark Sent": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent": {
+      "main": [
+        []
+      ]
+    },
+    "Prep Mark Phone": {
+      "main": [
+        [
+          {
+            "node": "Mark Phone Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Phone Only": {
+      "main": [
+        []
+      ]
+    },
+    "Get FU1 Due": {
+      "main": [
+        [
+          {
+            "node": "Filter FU1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter FU1": {
+      "main": [
+        [
+          {
+            "node": "Get FU1 Thread",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send FU1": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark FU1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark FU1": {
+      "main": [
+        [
+          {
+            "node": "Mark FU1 Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FU2 Due": {
+      "main": [
+        [
+          {
+            "node": "Filter FU2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter FU2": {
+      "main": [
+        [
+          {
+            "node": "Get FU2 Thread",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send FU2": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark FU2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark FU2": {
+      "main": [
+        [
+          {
+            "node": "Mark FU2 Sent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FU3 Due": {
+      "main": [
+        [
+          {
+            "node": "Filter FU3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter FU3": {
+      "main": [
+        [
+          {
+            "node": "Get FU3 Thread",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send FU3 Final": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark Attempted",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark Attempted": {
+      "main": [
+        [
+          {
+            "node": "Mark Attempted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error": {
+      "main": [
+        [
+          {
+            "node": "Log Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FU1 Thread": {
+      "main": [
+        [
+          {
+            "node": "Check FU1 Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check FU1 Reply": {
+      "main": [
+        [
+          {
+            "node": "Has FU1 Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has FU1 Reply?": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark FU1 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FU1 Send Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark FU1 Replied": {
+      "main": [
+        [
+          {
+            "node": "Mark FU1 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark FU1 Replied": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FU2 Thread": {
+      "main": [
+        [
+          {
+            "node": "Check FU2 Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check FU2 Reply": {
+      "main": [
+        [
+          {
+            "node": "Has FU2 Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has FU2 Reply?": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark FU2 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FU2 Send Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark FU2 Replied": {
+      "main": [
+        [
+          {
+            "node": "Mark FU2 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark FU2 Replied": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get FU3 Thread": {
+      "main": [
+        [
+          {
+            "node": "Check FU3 Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check FU3 Reply": {
+      "main": [
+        [
+          {
+            "node": "Has FU3 Reply?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has FU3 Reply?": {
+      "main": [
+        [
+          {
+            "node": "Prep Mark FU3 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FU3 Send Delay",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prep Mark FU3 Replied": {
+      "main": [
+        [
+          {
+            "node": "Mark FU3 Replied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FU1 Send Delay": {
+      "main": [
+        [
+          {
+            "node": "Send FU1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FU2 Send Delay": {
+      "main": [
+        [
+          {
+            "node": "Send FU2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FU3 Send Delay": {
+      "main": [
+        [
+          {
+            "node": "Send FU3 Final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark FU3 Replied": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d4f6887a-3f30-4e73-bab8-1755b850404b",
+  "meta": {
+    "instanceId": "d9a958c17fd3025d82020d0cfb19838e7120fcdc9fe49946ce633eb2d7295648"
+  },
+  "id": "2JIhNX1cooblDgRr",
+  "tags": []
+}

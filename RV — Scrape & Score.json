@@ -1,0 +1,469 @@
+{
+  "name": "RV — Scrape & Score",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "cb369c5f-3830-42fc-a6f0-173cf1678764",
+      "name": "Run Scrape",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 304]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "1", "name": "industry", "value": "roofing contractors", "type": "string" },
+            { "id": "2", "name": "city", "value": "Orlando FL", "type": "string" },
+            { "id": "3", "name": "campaign_name", "value": "Orlando Roofing May 2026", "type": "string" },
+            { "id": "4", "name": "max_results", "value": "={{ $vars.MAX_RESULTS_PER_SCRAPE }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a838eb6e-ec78-4740-b4aa-72783dc5d64d",
+      "name": "Campaign Input",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [464, 304]
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "documentId": { "__rl": true, "mode": "id", "value": "={{ $vars.GOOGLE_SHEET_ID }}" },
+        "title": "Errors",
+        "options": {}
+      },
+      "id": "6d9024f3-a544-4b28-a709-60c383bd1774",
+      "name": "Create Errors Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [688, 304],
+      "alwaysOutputData": true,
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $vars.GOOGLE_SHEET_ID + '/values/Errors!A1:E1?valueInputOption=RAW' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": { "values": [["timestamp","workflow_name","node_name","error_message","input_preview"]] },
+        "options": {}
+      },
+      "id": "c2d410e1-37a6-46ee-b6ad-a7e6f6ab550e",
+      "name": "Write Errors Header Row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [912, 304],
+      "alwaysOutputData": true,
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "operation": "create",
+        "documentId": { "__rl": true, "mode": "id", "value": "={{ $vars.GOOGLE_SHEET_ID }}" },
+        "title": "={{ $(\"Campaign Input\").first().json.campaign_name }}",
+        "options": {}
+      },
+      "id": "0511f844-6596-4488-a404-0e9938569144",
+      "name": "Create Campaign Tab",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1120, 304],
+      "alwaysOutputData": true,
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ 'https://sheets.googleapis.com/v4/spreadsheets/' + $vars.GOOGLE_SHEET_ID + '/values/' + $('Campaign Input').first().json.campaign_name + '!A1:S1?valueInputOption=RAW' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "values": [[
+            "name","email","email_status","email_confidence","phone","site","category",
+            "score","tier","score_breakdown","outreach_channel","campaign_name",
+            "date_scraped","STATUS","sent_date","gmail_thread_id","followup_status",
+            "last_updated","segment"
+          ]]
+        },
+        "options": {}
+      },
+      "id": "038b10d5-8f3c-47d4-8b3c-3a2f8bd984e8",
+      "name": "Write Header Row",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1344, 304],
+      "alwaysOutputData": true,
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "https://api.app.outscraper.com/maps/search-v3",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "query", "value": "={{ $(\"Campaign Input\").first().json.industry + \" \" + $(\"Campaign Input\").first().json.city }}" },
+            { "name": "limit", "value": "={{ $(\"Campaign Input\").first().json.max_results }}" },
+            { "name": "enrichment", "value": "domains_service" },
+            { "name": "async", "value": "false" },
+            { "name": "fields", "value": "name" },
+            { "name": "fields", "value": "category" },
+            { "name": "fields", "value": "rating" },
+            { "name": "fields", "value": "reviews" },
+            { "name": "fields", "value": "phone" },
+            { "name": "fields", "value": "website" },
+            { "name": "fields", "value": "full_address" },
+            { "name": "fields", "value": "working_hours" },
+            { "name": "fields", "value": "photos_count" },
+            { "name": "fields", "value": "price_level" },
+            { "name": "fields", "value": "email_1" },
+            { "name": "fields", "value": "email_2" },
+            { "name": "fields", "value": "email_3" }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{ "name": "X-API-KEY", "value": "={{ $vars.OUTSCRAPER_API_KEY }}" }]
+        },
+        "options": {}
+      },
+      "id": "ab8a7560-1ba4-4a0a-a949-1b5a9bdf46c2",
+      "name": "Outscraper Scrape",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1568, 304],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $input.all()[0].json;\nconst results = (response.data && response.data[0]) || [];\nconst campaignName = $('Campaign Input').first().json.campaign_name;\n\nif (!results.length) {\n  throw new Error('Outscraper returned 0 results for campaign: ' + campaignName);\n}\n\nreturn results.map(r => ({\n  json: {\n    name: r.name || '',\n    category: r.category || '',\n    rating: typeof r.rating === 'number' ? r.rating : 0,\n    reviews: typeof r.reviews === 'number' ? r.reviews : 0,\n    phone: r.phone || '',\n    site: r.website || r.site || '',\n    full_address: r.full_address || '',\n    working_hours: r.working_hours ? JSON.stringify(r.working_hours) : '',\n    photos_count: typeof r.photos_count === 'number' ? r.photos_count : 0,\n    price_level: r.price_level || '',\n    email: r.email_1 || r.email_2 || r.email_3 ||\n           (r.emails && r.emails.length > 0\n             ? (typeof r.emails[0] === 'string' ? r.emails[0] : (r.emails[0].value || null))\n             : null),\n    campaign_name: campaignName\n  }\n}));"
+      },
+      "id": "6e121f2b-7926-4dce-b039-937c8e6470ac",
+      "name": "Extract Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1792, 304],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 1 },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.site && $json.site.trim() !== '' ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f1a00001-0000-0000-0000-000000000001",
+      "name": "Has Website?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2016, 304]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.site }}",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "timeout": 10000
+        }
+      },
+      "id": "f1a00002-0000-0000-0000-000000000002",
+      "name": "Fetch Website",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [2240, 100],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const leads = $('Has Website?').all();\n\nconst BOOKING_PLATFORMS = [\n  'calendly', 'acuityscheduling', 'housecallpro', 'housecall pro',\n  'servicetitan', 'jobber', 'workiz', 'kickserv', 'servicefusion',\n  'setmore', 'booksy', 'simplybook', 'vcita'\n];\nconst BOOKING_KEYWORDS = [\n  'book now', 'book online', 'book an appointment',\n  'schedule now', 'schedule online', 'schedule a visit', 'schedule service',\n  'get a free quote', 'request a quote', 'free estimate', 'free inspection',\n  'request service', 'online booking'\n];\nconst CONTACT_KEYWORDS = [\n  'contact us', 'get in touch', 'send us a message', 'reach us',\n  'call us today', 'email us', 'contact form', 'leave us a message',\n  'drop us a line', 'send a message', 'write to us', 'reach out'\n];\n\nreturn $input.all().map((item, index) => {\n  const lead = (leads[index] || { json: {} }).json;\n  const response = item.json;\n\n  const rawBody = response.body || response.data || response.html || '';\n  const rawStr  = typeof rawBody === 'string' ? rawBody : JSON.stringify(rawBody);\n  const isFailed = rawStr.trim().length < 200;\n\n  const text = rawStr\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/&nbsp;|&amp;|&lt;|&gt;/gi, ' ')\n    .replace(/\\s+/g, ' ')\n    .toLowerCase()\n    .trim();\n\n  const hasBooking  = BOOKING_PLATFORMS.some(p => text.includes(p)) ||\n                      BOOKING_KEYWORDS.some(k => text.includes(k));\n  const hasContact  = !hasBooking && CONTACT_KEYWORDS.some(k => text.includes(k));\n\n  let infrastructure_score;\n  if      (isFailed)   infrastructure_score = 8;\n  else if (hasBooking) infrastructure_score = 0;\n  else if (hasContact) infrastructure_score = 5;\n  else                 infrastructure_score = 10;\n\n  const truncated = text.slice(0, 2500);\n  const ai_prompt = 'You are assessing a contractor website for online booking infrastructure.\\n\\n' +\n    'Look for: booking/scheduling systems, quote forms, Book Now or Schedule Online CTAs, ' +\n    'or platforms like Calendly, HouseCall Pro, Jobber.\\n\\n' +\n    'Answer with ONLY yes or no:\\n' +\n    '- yes = website has online booking, scheduling, or lead capture forms\\n' +\n    '- no  = website has no online booking\\n\\n' +\n    'Website content:\\n---\\n' + truncated + '\\n---\\n\\nAnswer:';\n\n  const aiEnabled = ($vars.AI_ASSESSMENT_ENABLED || '').toLowerCase() === 'true';\n  const useAi = aiEnabled && !isFailed && truncated.length > 50;\n\n  return { json: Object.assign({}, lead, {\n    infrastructure_score,\n    has_contact_on_site: hasContact,\n    has_booking_on_site: hasBooking,\n    useAi,\n    _ai_prompt: ai_prompt\n  }) };\n});"
+      },
+      "id": "f1a00003-0000-0000-0000-000000000003",
+      "name": "Assess Infrastructure",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2480, 100],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 1 },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $json.useAi ? 'yes' : 'no' }}",
+              "rightValue": "yes",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f1a00004-0000-0000-0000-000000000004",
+      "name": "AI Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [2720, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "={{ 'Bearer ' + $vars.AI_API_KEY }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": {
+          "model": "llama-3.1-8b-instant",
+          "messages": [{ "role": "user", "content": "={{ $json._ai_prompt }}" }],
+          "max_tokens": 5,
+          "temperature": 0
+        },
+        "options": {}
+      },
+      "id": "f1a00005-0000-0000-0000-000000000005",
+      "name": "Call AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [2960, -80],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const assessItems = $('Assess Infrastructure').all();\n\nreturn $input.all().map((item, index) => {\n  const callAiResponse = item.json;\n  const lead = (assessItems[index] || { json: {} }).json;\n  let finalScore = lead.infrastructure_score;\n\n  try {\n    const aiText = (\n      callAiResponse.choices &&\n      callAiResponse.choices[0] &&\n      callAiResponse.choices[0].message &&\n      callAiResponse.choices[0].message.content || ''\n    ).toLowerCase().trim();\n\n    if (aiText.startsWith('yes')) {\n      finalScore = 0;\n    }\n  } catch (e) {\n    // AI failed — keep keyword score\n  }\n\n  return { json: Object.assign({}, lead, { infrastructure_score: finalScore }) };\n});"
+      },
+      "id": "f1a00006-0000-0000-0000-000000000006",
+      "name": "Finalize Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3200, -80],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": { "mode": "append" },
+      "id": "f1a00007-0000-0000-0000-000000000007",
+      "name": "Merge AI Paths",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3440, 100],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": { "mode": "append" },
+      "id": "f1a00008-0000-0000-0000-000000000008",
+      "name": "Merge Website Branches",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [3680, 304],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const HOT  = parseInt($vars.SCORE_THRESHOLD_HOT);\nconst WARM = parseInt($vars.SCORE_THRESHOLD_WARM);\nconst COLD = parseInt($vars.SCORE_THRESHOLD_COLD);\n\nreturn $input.all().map(item => {\n  const d = item.json;\n  const cat      = (d.category || '').toLowerCase();\n  const hasPhone = !!(d.phone && d.phone.trim());\n  const hasSite  = !!(d.site && d.site.trim());\n  const hasHours = !!(d.working_hours && d.working_hours !== '' && d.working_hours !== '{}');\n\n  // Factor 1: Demand & Market Fit (20pts)\n  let demand = 0;\n  if      (d.reviews >= 50) demand = 20;\n  else if (d.reviews >= 20) demand = 15;\n  else if (d.reviews >= 10) demand = 10;\n  else if (d.reviews >= 5)  demand = 6;\n  else if (d.reviews >= 1)  demand = 2;\n\n  // Factor 2: Reputation Quality (15pts)\n  let reputation = 0;\n  if      (d.rating >= 4.5) reputation = 15;\n  else if (d.rating >= 4.0) reputation = 12;\n  else if (d.rating >= 3.5) reputation = 6;\n  else if (!d.rating || d.rating === 0) reputation = 5;\n\n  // Factor 3: Digital Presence Gap (20pts)\n  const digital_gap = hasSite ? 0 : 20;\n\n  // Factor 4: Conversion Infrastructure (15pts) — pre-computed by website crawl, fallback binary\n  const infrastructure = (d.infrastructure_score != null)\n    ? Math.min(d.infrastructure_score, 15)\n    : (hasSite ? 0 : 15);\n\n  // Factor 5: Engagement & Recency (10pts) — working_hours as proxy\n  const engagement = hasHours ? 10 : 0;\n\n  // Factor 6: Commercial Value (10pts)\n  let value = 5;\n  if      (cat.includes('roof'))                                              value = 10;\n  else if (cat.includes('hvac') || cat.includes('air condition') ||\n           cat.includes('heating') || cat.includes('cooling'))               value = 9;\n  else if (cat.includes('plumb'))                                             value = 7;\n  else if (cat.includes('electric'))                                          value = 7;\n  else if (cat.includes('paint') || cat.includes('floor') ||\n           cat.includes('tile')  || cat.includes('carpet'))                  value = 4;\n  else if (cat.includes('handyman') || cat.includes('general contractor'))   value = 2;\n\n  // Factor 7: Contactability (5pts)\n  const contactability = hasPhone ? 5 : 0;\n\n  // Factor 8: Competitive Pressure (5pts) — inverted photos_count\n  let competition = 5;\n  if      (d.photos_count >= 50) competition = 1;\n  else if (d.photos_count >= 20) competition = 2;\n  else if (d.photos_count >= 10) competition = 3;\n  else if (d.photos_count >= 1)  competition = 4;\n\n  const score = demand + reputation + digital_gap + infrastructure +\n                engagement + value + contactability + competition;\n\n  let tier = 'skip';\n  if      (score >= HOT)  tier = 'hot';\n  else if (score >= WARM) tier = 'warm';\n  else if (score >= COLD) tier = 'cold';\n\n  const score_breakdown =\n    'demand:'         + demand         + '/20 | ' +\n    'reputation:'     + reputation     + '/15 | ' +\n    'digital_gap:'    + digital_gap    + '/20 | ' +\n    'infrastructure:' + infrastructure + '/15 | ' +\n    'engagement:'     + engagement     + '/10 | ' +\n    'value:'          + value          + '/10 | ' +\n    'contactability:' + contactability + '/5 | '  +\n    'competition:'    + competition    + '/5';\n\n  return { json: Object.assign({}, d, { score, tier, score_breakdown }) };\n});"
+      },
+      "id": "92651d73-59a3-4c6e-9385-f5cad736d288",
+      "name": "Score Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3920, 304],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const DISPOSABLE_DOMAINS = ['mailinator.com','guerrillamail.com','tempmail.com','10minutemail.com','throwaway.email','yopmail.com','trashmail.com'];\nconst ROLE_PREFIXES = ['info','admin','support','noreply','no-reply','contact','hello','office','sales','team','help'];\nconst EMAIL_REGEX = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nreturn $input.all().map(item => {\n  const d = item.json;\n  const email = d.email;\n  let email_status, email_confidence, outreach_channel;\n\n  if (!email) {\n    email_status = 'no_email'; email_confidence = 'none'; outreach_channel = 'phone_only';\n  } else if (!EMAIL_REGEX.test(email)) {\n    email_status = 'invalid_syntax'; email_confidence = 'none'; outreach_channel = 'phone_only';\n  } else {\n    const domain = email.split('@')[1].toLowerCase();\n    const prefix = email.split('@')[0].toLowerCase();\n    if (DISPOSABLE_DOMAINS.includes(domain)) {\n      email_status = 'disposable'; email_confidence = 'none'; outreach_channel = 'phone_only';\n    } else if (ROLE_PREFIXES.includes(prefix)) {\n      email_status = 'valid'; email_confidence = 'medium'; outreach_channel = 'email';\n    } else {\n      email_status = 'valid'; email_confidence = 'high'; outreach_channel = 'email';\n    }\n  }\n\n  return {\n    json: Object.assign({}, d, {\n      email_status, email_confidence, outreach_channel,\n      STATUS: 'Pending Review',\n      date_scraped: $now.toISO(),\n      sent_date: '', gmail_thread_id: '', followup_status: '',\n      last_updated: $now.toISO()\n    })\n  };\n});"
+      },
+      "id": "61e22431-16ca-405b-aa25-28ab674e0c9b",
+      "name": "Validate Emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4160, 304],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const WARM = parseInt($vars.SCORE_THRESHOLD_WARM);\nconst COLD = parseInt($vars.SCORE_THRESHOLD_COLD);\n\nreturn $input.all().map(item => {\n  const d = item.json;\n  const hasSite    = !!(d.site && d.site.trim());\n  const hasContact = !!(d.has_contact_on_site || d.has_booking_on_site);\n\n  let segment = '';\n\n  if (d.score >= WARM) {\n    if (!hasSite) {\n      segment = 'A';\n    } else if (!hasContact) {\n      segment = 'B';\n    } else {\n      segment = 'C';\n    }\n  } else if (d.score >= COLD && hasSite) {\n    segment = 'C';\n  }\n\n  return { json: Object.assign({}, d, { segment }) };\n});"
+      },
+      "id": "f1a00009-0000-0000-0000-000000000009",
+      "name": "Segment Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4400, 304],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "={{ $vars.GOOGLE_SHEET_ID }}" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "={{ $json.campaign_name }}" },
+        "columns": { "mappingMode": "autoMapInputData", "value": null },
+        "options": { "handlingExtraData": "ignoreIt" }
+      },
+      "id": "cd467ed6-c981-4dd7-bf96-7c9d7342833a",
+      "name": "Push to Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [4640, 304],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.all()[0] || { json: {} };\nconst err = item.json.error || {};\nreturn [{\n  json: {\n    timestamp: $now.toISO(),\n    workflow_name: 'RV — Scrape & Score',\n    node_name: err.name || err.code || 'error',\n    error_message: err.message || JSON.stringify(item.json).substring(0, 200),\n    input_preview: JSON.stringify(item.json).substring(0, 200)\n  }\n}];"
+      },
+      "id": "9efb6c0a-f892-4656-81d0-b488a01e202e",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [4640, 544]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "id", "value": "={{ $vars.GOOGLE_SHEET_ID }}" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Errors" },
+        "columns": { "mappingMode": "autoMapInputData", "value": null },
+        "options": { "handlingExtraData": "ignoreIt" }
+      },
+      "id": "42cc4621-9fc9-45a0-9c8e-dc99e56b4936",
+      "name": "Log Error",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [4880, 544],
+      "credentials": { "googleSheetsOAuth2Api": { "id": "cJuZWDPDv4j7cZnn", "name": "Google Sheets account" } }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Run Scrape": {
+      "main": [[{ "node": "Campaign Input", "type": "main", "index": 0 }]]
+    },
+    "Campaign Input": {
+      "main": [[{ "node": "Create Errors Tab", "type": "main", "index": 0 }]]
+    },
+    "Create Errors Tab": {
+      "main": [[{ "node": "Write Errors Header Row", "type": "main", "index": 0 }]]
+    },
+    "Write Errors Header Row": {
+      "main": [[{ "node": "Create Campaign Tab", "type": "main", "index": 0 }]]
+    },
+    "Create Campaign Tab": {
+      "main": [[{ "node": "Write Header Row", "type": "main", "index": 0 }]]
+    },
+    "Write Header Row": {
+      "main": [[{ "node": "Outscraper Scrape", "type": "main", "index": 0 }]]
+    },
+    "Outscraper Scrape": {
+      "main": [
+        [{ "node": "Extract Results", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Extract Results": {
+      "main": [
+        [{ "node": "Has Website?", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Has Website?": {
+      "main": [
+        [{ "node": "Fetch Website", "type": "main", "index": 0 }],
+        [{ "node": "Merge Website Branches", "type": "main", "index": 1 }]
+      ]
+    },
+    "Fetch Website": {
+      "main": [[{ "node": "Assess Infrastructure", "type": "main", "index": 0 }]]
+    },
+    "Assess Infrastructure": {
+      "main": [
+        [{ "node": "AI Enabled?", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI Enabled?": {
+      "main": [
+        [{ "node": "Call AI", "type": "main", "index": 0 }],
+        [{ "node": "Merge AI Paths", "type": "main", "index": 1 }]
+      ]
+    },
+    "Call AI": {
+      "main": [[{ "node": "Finalize Score", "type": "main", "index": 0 }]]
+    },
+    "Finalize Score": {
+      "main": [
+        [{ "node": "Merge AI Paths", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Merge AI Paths": {
+      "main": [[{ "node": "Merge Website Branches", "type": "main", "index": 0 }]]
+    },
+    "Merge Website Branches": {
+      "main": [[{ "node": "Score Leads", "type": "main", "index": 0 }]]
+    },
+    "Score Leads": {
+      "main": [
+        [{ "node": "Validate Emails", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Validate Emails": {
+      "main": [
+        [{ "node": "Segment Leads", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Segment Leads": {
+      "main": [
+        [{ "node": "Push to Sheets", "type": "main", "index": 0 }],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Push to Sheets": {
+      "main": [
+        [],
+        [{ "node": "Format Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Format Error": {
+      "main": [[{ "node": "Log Error", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "cbcb0863-677f-44f6-b159-dcd3be0dfa7d",
+  "meta": {
+    "aiBuilderAssisted": true,
+    "instanceId": "d9a958c17fd3025d82020d0cfb19838e7120fcdc9fe49946ce633eb2d7295648"
+  },
+  "id": "YmINXy3RoA6ApFv4",
+  "tags": []
+}
